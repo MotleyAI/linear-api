@@ -5,15 +5,28 @@ This module provides the ProjectManager class for working with Linear projects.
 """
 
 from datetime import datetime
-from typing import Dict, Optional, List, Any
+from typing import Any, Dict, List, Optional
 
-from .base_manager import BaseManager
 from ..domain import (
-    LinearProject, ProjectStatus, FrequencyResolutionType, ProjectStatusType,
-    LinearUser, ProjectMilestone, Comment, LinearTeam, ProjectUpdate,
-    Document, EntityExternalLink, LinearLabel, CustomerNeed, ProjectRelation, ProjectHistory, LinearIssue
+    Comment,
+    CustomerNeed,
+    Document,
+    EntityExternalLink,
+    FrequencyResolutionType,
+    LinearIssue,
+    LinearLabel,
+    LinearProject,
+    LinearTeam,
+    LinearUser,
+    ProjectHistory,
+    ProjectMilestone,
+    ProjectRelation,
+    ProjectStatus,
+    ProjectStatusType,
+    ProjectUpdate,
 )
-from ..utils import process_project_data, enrich_with_client
+from ..utils import enrich_with_client, process_project_data
+from .base_manager import BaseManager
 
 
 class ProjectManager(BaseManager[LinearProject]):
@@ -148,7 +161,9 @@ class ProjectManager(BaseManager[LinearProject]):
         return project
 
     @enrich_with_client
-    def create(self, name: str, team_name: str, description: Optional[str] = None) -> LinearProject:
+    def create(
+        self, name: str, team_name: str, description: Optional[str] = None
+    ) -> LinearProject:
         """
         Create a new project in Linear.
 
@@ -193,7 +208,9 @@ class ProjectManager(BaseManager[LinearProject]):
 
         # Invalidate caches after creation
         self._cache_clear()
-        self.client.teams._cache_invalidate("all_teams", "all")  # Also invalidate team cache
+        self.client.teams._cache_invalidate(
+            "all_teams", "all"
+        )  # Also invalidate team cache
 
         # Return the full project object
         project_id = response["projectCreate"]["project"]["id"]
@@ -229,7 +246,9 @@ class ProjectManager(BaseManager[LinearProject]):
         }
         """
 
-        response = self._execute_query(update_project_mutation, {"id": project_id, "input": kwargs})
+        response = self._execute_query(
+            update_project_mutation, {"id": project_id, "input": kwargs}
+        )
 
         if not response or not response.get("projectUpdate", {}).get("success", False):
             raise ValueError(f"Failed to update project with ID: {project_id}")
@@ -317,9 +336,7 @@ class ProjectManager(BaseManager[LinearProject]):
                 return {}
 
             project_nodes = self._handle_pagination(
-                query,
-                {"teamId": team_id},
-                ["team", "projects", "nodes"]
+                query, {"teamId": team_id}, ["team", "projects", "nodes"]
             )
         else:
             query = """
@@ -339,11 +356,7 @@ class ProjectManager(BaseManager[LinearProject]):
             """
 
             # Get projects using our improved helper method
-            project_nodes = self._handle_pagination(
-                query,
-                {},
-                ["projects", "nodes"]
-            )
+            project_nodes = self._handle_pagination(query, {}, ["projects", "nodes"])
 
         # Create basic LinearProject objects without requesting all details
         projects = {}
@@ -354,21 +367,23 @@ class ProjectManager(BaseManager[LinearProject]):
         for project_data in project_nodes:
             try:
                 # Add required fields with default values
-                project_data.update({
-                    "createdAt": current_time,
-                    "updatedAt": current_time,
-                    "slugId": "default-slug",
-                    "url": f"https://linear.app/project/{project_data['id']}",
-                    "color": "#000000",
-                    "priority": 0,
-                    "priorityLabel": "None",
-                    "prioritySortOrder": 0.0,
-                    "sortOrder": 0.0,
-                    "progress": 0.0,
-                    "status": {"type": ProjectStatusType.PLANNED},
-                    "scope": 0.0,
-                    "frequencyResolution": FrequencyResolutionType.WEEKLY
-                })
+                project_data.update(
+                    {
+                        "createdAt": current_time,
+                        "updatedAt": current_time,
+                        "slugId": "default-slug",
+                        "url": f"https://linear.app/project/{project_data['id']}",
+                        "color": "#000000",
+                        "priority": 0,
+                        "priorityLabel": "None",
+                        "prioritySortOrder": 0.0,
+                        "sortOrder": 0.0,
+                        "progress": 0.0,
+                        "status": {"type": ProjectStatusType.PLANNED},
+                        "scope": 0.0,
+                        "frequencyResolution": FrequencyResolutionType.WEEKLY,
+                    }
+                )
 
                 project_data["status"] = ProjectStatus(**project_data["status"])
 
@@ -379,7 +394,9 @@ class ProjectManager(BaseManager[LinearProject]):
                 self._cache_set("projects_by_id", project.id, project)
 
                 # Cache project ID by name
-                self._cache_set("project_ids_by_name", (project.name, team_id), project.id)
+                self._cache_set(
+                    "project_ids_by_name", (project.name, team_id), project.id
+                )
 
             except Exception as e:
                 print(f"Error creating project from data {project_data}: {e}")
@@ -434,9 +451,7 @@ class ProjectManager(BaseManager[LinearProject]):
                 raise ValueError(f"Team with ID {team_id} not found")
 
             projects = self._handle_pagination(
-                query,
-                {"teamId": team_id},
-                ["team", "projects", "nodes"]
+                query, {"teamId": team_id}, ["team", "projects", "nodes"]
             )
         else:
             query = """
@@ -455,16 +470,14 @@ class ProjectManager(BaseManager[LinearProject]):
             """
 
             # Get the projects using our improved helper method
-            projects = self._handle_pagination(
-                query,
-                {},
-                ["projects", "nodes"]
-            )
+            projects = self._handle_pagination(query, {}, ["projects", "nodes"])
 
         # Cache all project IDs by name
         for project in projects:
             if "name" in project and "id" in project:
-                self._cache_set("project_ids_by_name", (project["name"], team_id), project["id"])
+                self._cache_set(
+                    "project_ids_by_name", (project["name"], team_id), project["id"]
+                )
 
         # Check cache again after populating it
         cached_id = self._cache_get("project_ids_by_name", cache_key)
@@ -522,7 +535,7 @@ class ProjectManager(BaseManager[LinearProject]):
             query,
             {"projectId": project_id},
             ["project", "members", "nodes"],
-            LinearUser  # Pass the model class for automatic conversion
+            LinearUser,  # Pass the model class for automatic conversion
         )
 
         # Cache the result
@@ -572,7 +585,7 @@ class ProjectManager(BaseManager[LinearProject]):
             query,
             {"projectId": project_id},
             ["project", "projectMilestones", "nodes"],
-            ProjectMilestone  # Pass the model class for automatic conversion
+            ProjectMilestone,  # Pass the model class for automatic conversion
         )
 
         # Cache the result
@@ -624,13 +637,62 @@ class ProjectManager(BaseManager[LinearProject]):
             query,
             {"projectId": project_id},
             ["project", "comments", "nodes"],
-            Comment  # Pass the model class for automatic conversion
+            Comment,  # Pass the model class for automatic conversion
         )
 
         # Cache the result
         self._cache_set("comments_by_project", project_id, comments)
 
         return comments
+
+    def create_comment(
+        self, project_id: str, body: str, parent_id: str = None
+    ) -> Comment:
+        """
+        Create a comment for a project (or reply to an existing comment).
+
+        Args:
+            project_id: The ID of the project to comment on
+            body: The text body of the comment
+            parent_id: Optional ID of the parent comment to reply to
+
+        Returns:
+            The created Comment object
+        """
+        # Build mutation
+        mutation = """
+        mutation CreateComment($input: CommentCreateInput!) {
+          commentCreate(input: $input) {
+            success
+            comment {
+              id
+              body
+              createdAt
+              updatedAt
+            }
+          }
+        }
+        """
+
+        input_vars = {"input": {"body": body, "projectId": project_id}}
+        if parent_id is not None:
+            input_vars["input"]["parentId"] = parent_id
+
+        response = self._execute_query(mutation, input_vars)
+
+        if (
+            not response
+            or "commentCreate" not in response
+            or not response["commentCreate"].get("comment")
+        ):
+            raise ValueError(f"Failed to create comment for project {project_id}")
+
+        comment_data = response["commentCreate"]["comment"]
+
+        # Invalidate cache for project comments
+        self._cache_invalidate("comments_by_project", project_id)
+
+        return Comment(**comment_data)
 
     @enrich_with_client
     def get_issues(self, project_id: str) -> List[LinearIssue]:
@@ -682,10 +744,7 @@ class ProjectManager(BaseManager[LinearProject]):
             return []
 
         issues = self._extract_and_cache(
-            response,
-            ["project", "issues"],
-            "issues_by_project",
-            project_id
+            response, ["project", "issues"], "issues_by_project", project_id
         )
 
         return issues
@@ -731,7 +790,7 @@ class ProjectManager(BaseManager[LinearProject]):
             query,
             {"projectId": project_id},
             ["project", "projectUpdates", "nodes"],
-            ProjectUpdate  # Pass the model class for automatic conversion
+            ProjectUpdate,  # Pass the model class for automatic conversion
         )
 
         # Cache the result
@@ -794,7 +853,7 @@ class ProjectManager(BaseManager[LinearProject]):
             query,
             {"projectId": project_id},
             ["project", "relations", "nodes"],
-            ProjectRelation
+            ProjectRelation,
         )
 
         # Cache the result
@@ -847,7 +906,7 @@ class ProjectManager(BaseManager[LinearProject]):
             query,
             {"projectId": project_id},
             ["project", "teams", "nodes"],
-            LinearTeam  # Pass the model class for automatic conversion
+            LinearTeam,  # Pass the model class for automatic conversion
         )
 
         # Cache the result
@@ -900,7 +959,7 @@ class ProjectManager(BaseManager[LinearProject]):
             query,
             {"projectId": project_id},
             ["project", "documents", "nodes"],
-            Document  # Pass the model class for automatic conversion
+            Document,  # Pass the model class for automatic conversion
         )
 
         # Cache the result
@@ -952,7 +1011,7 @@ class ProjectManager(BaseManager[LinearProject]):
             query,
             {"projectId": project_id},
             ["project", "externalLinks", "nodes"],
-            EntityExternalLink  # Pass the model class for automatic conversion
+            EntityExternalLink,  # Pass the model class for automatic conversion
         )
 
         # Cache the result
@@ -1004,7 +1063,7 @@ class ProjectManager(BaseManager[LinearProject]):
             query,
             {"projectId": project_id},
             ["project", "history", "nodes"],
-            ProjectHistory
+            ProjectHistory,
         )
 
         # Cache the result
@@ -1054,10 +1113,7 @@ class ProjectManager(BaseManager[LinearProject]):
             return []
 
         initiatives = self._extract_and_cache(
-            response,
-            ["project", "initiatives"],
-            "initiatives_by_project",
-            project_id
+            response, ["project", "initiatives"], "initiatives_by_project", project_id
         )
 
         return initiatives
@@ -1108,7 +1164,7 @@ class ProjectManager(BaseManager[LinearProject]):
             query,
             {"projectId": project_id},
             ["project", "labels", "nodes"],
-            LinearLabel  # Pass the model class for automatic conversion
+            LinearLabel,  # Pass the model class for automatic conversion
         )
 
         # Cache the result
@@ -1168,7 +1224,7 @@ class ProjectManager(BaseManager[LinearProject]):
             query,
             {"projectId": project_id},
             ["project", "needs", "nodes"],
-            CustomerNeed
+            CustomerNeed,
         )
 
         # Cache the result

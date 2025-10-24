@@ -4,12 +4,13 @@ Tests for the ProjectManager class.
 This module tests the functionality of the ProjectManager class.
 """
 
-import pytest
 import time
 import uuid
 
+import pytest
+
 from linear_api import LinearClient, LinearTeam
-from linear_api.domain import LinearProject, ProjectMilestone, Comment
+from linear_api.domain import Comment, LinearProject, ProjectMilestone
 
 
 @pytest.fixture
@@ -17,6 +18,7 @@ def client():
     """Create a LinearClient instance for testing."""
     # Get the API key from environment variable
     import os
+
     api_key = os.getenv("LINEAR_API_KEY")
     if not api_key:
         pytest.skip("LINEAR_API_KEY environment variable not set")
@@ -41,7 +43,7 @@ def test_project(client, test_team_name):
     project = client.projects.create(
         name=project_name,
         team_name=test_team_name,
-        description="This is a test project created by automated tests"
+        description="This is a test project created by automated tests",
     )
 
     # Return the project for use in tests
@@ -78,14 +80,16 @@ def test_create_project(client, test_team_name):
     project = client.projects.create(
         name=unique_name,
         team_name=test_team_name,
-        description="This is a test project for testing project creation"
+        description="This is a test project for testing project creation",
     )
 
     try:
         # Verify the project was created with the correct properties
         assert project is not None
         assert project.name == unique_name
-        assert project.description == "This is a test project for testing project creation"
+        assert (
+            project.description == "This is a test project for testing project creation"
+        )
     finally:
         # Clean up - delete the project
         client.projects.delete(project.id)
@@ -99,9 +103,7 @@ def test_update_project(client, test_project):
 
     # Update the project
     updated_project = client.projects.update(
-        test_project.id,
-        name=new_name,
-        description=new_description
+        test_project.id, name=new_name, description=new_description
     )
 
     # Verify the project was updated
@@ -116,7 +118,7 @@ def test_delete_project(client, test_team_name):
     project = client.projects.create(
         name=f"Project to Delete {str(uuid.uuid4())[:8]}",
         team_name=test_team_name,
-        description="This project will be deleted"
+        description="This project will be deleted",
     )
 
     # Delete the project
@@ -137,7 +139,7 @@ def test_get_all_projects(client, test_team_name):
     project = client.projects.create(
         name=f"Test All Projects {str(uuid.uuid4())[:8]}",
         team_name=test_team_name,
-        description="This project is for testing get_all"
+        description="This project is for testing get_all",
     )
 
     try:
@@ -167,7 +169,7 @@ def test_get_projects_by_team(client, test_team_name):
     project = client.projects.create(
         name=f"Test Team Projects {str(uuid.uuid4())[:8]}",
         team_name=test_team_name,
-        description="This project is for testing get_all with team filter"
+        description="This project is for testing get_all with team filter",
     )
 
     try:
@@ -201,10 +203,7 @@ def test_create_project_with_invalid_team(client):
     """Test creating a project with an invalid team name."""
     # Try to create a project with a non-existent team
     with pytest.raises(ValueError):
-        client.projects.create(
-            name="Invalid Team Project",
-            team_name="NonExistentTeam"
-        )
+        client.projects.create(name="Invalid Team Project", team_name="NonExistentTeam")
 
 
 def test_delete_nonexistent_project(client):
@@ -228,10 +227,10 @@ def test_get_project_members(client, test_project):
 
     # Verify each member is a LinearUser instance
     for member in members:
-        assert hasattr(member, 'id')
-        assert hasattr(member, 'name')
-        assert hasattr(member, 'email')
-        assert hasattr(member, 'displayName')
+        assert hasattr(member, "id")
+        assert hasattr(member, "name")
+        assert hasattr(member, "email")
+        assert hasattr(member, "displayName")
 
 
 def test_get_project_milestones(client, test_project):
@@ -263,8 +262,8 @@ def test_get_milestones(client, test_project):
     # If milestones exist, check their structure
     for milestone in milestones:
         assert isinstance(milestone, ProjectMilestone)
-        assert hasattr(milestone, 'id')
-        assert hasattr(milestone, 'name')
+        assert hasattr(milestone, "id")
+        assert hasattr(milestone, "name")
 
 
 def test_get_comments(client, test_project):
@@ -278,9 +277,37 @@ def test_get_comments(client, test_project):
     # If comments exist, check their structure
     for comment in comments:
         assert isinstance(comment, Comment)
-        assert hasattr(comment, 'id')
-        assert hasattr(comment, 'body')
-        assert hasattr(comment, 'createdAt')
+        assert hasattr(comment, "id")
+        assert hasattr(comment, "body")
+        assert hasattr(comment, "createdAt")
+
+
+def test_create_comment_and_reply_project(client, test_project):
+    """Create a comment for a project and a reply to that comment."""
+    import uuid
+
+    # Create the original comment
+    body = f"Test project comment {str(uuid.uuid4())[:8]}"
+    comment = client.projects.create_comment(test_project.id, body)
+
+    # Basic checks
+    assert hasattr(comment, "id")
+    assert comment.body == body
+
+    # Create a reply to the comment
+    reply_body = f"Reply to project comment {str(uuid.uuid4())[:8]}"
+    reply = client.projects.create_comment(
+        test_project.id, reply_body, parent_id=comment.id
+    )
+
+    assert hasattr(reply, "id")
+    assert reply.body == reply_body
+
+    # Verify both comments are visible in the comments list
+    comments = client.projects.get_comments(test_project.id)
+    ids = {c.id for c in comments}
+    assert comment.id in ids
+    assert reply.id in ids
 
 
 def test_get_relations(client, test_project):
@@ -293,9 +320,9 @@ def test_get_relations(client, test_project):
 
     # If relations exist, check their structure
     for relation in relations:
-        assert 'id' in relation
-        assert 'type' in relation
-        assert 'targetId' in relation
+        assert "id" in relation
+        assert "type" in relation
+        assert "targetId" in relation
 
 
 def test_get_teams(client, test_project):
@@ -310,8 +337,8 @@ def test_get_teams(client, test_project):
     # Check each team
     for team in teams:
         assert isinstance(team, LinearTeam)
-        assert hasattr(team, 'id')
-        assert hasattr(team, 'name')
+        assert hasattr(team, "id")
+        assert hasattr(team, "name")
 
 
 def test_get_documents(client, test_project):
@@ -345,11 +372,11 @@ def test_get_history(client, test_project):
 
     # Check structure of history items if any exist
     for item in history:
-        assert hasattr(item, 'id')
-        assert hasattr(item, 'createdAt')
+        assert hasattr(item, "id")
+        assert hasattr(item, "createdAt")
 
         # Check entries if present
-        if hasattr(item, 'entries') and item.entries:
+        if hasattr(item, "entries") and item.entries:
             assert isinstance(item.entries, dict)
 
 

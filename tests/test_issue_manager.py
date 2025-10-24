@@ -4,10 +4,11 @@ Tests for the IssueManager class.
 This module tests the functionality of the IssueManager class.
 """
 
-import pytest
 import time
 import uuid
 from datetime import datetime, timedelta
+
+import pytest
 
 from linear_api import LinearClient
 from linear_api.domain import (
@@ -25,6 +26,7 @@ def client():
     """Create a LinearClient instance for testing."""
     # Get the API key from environment variable
     import os
+
     api_key = os.getenv("LINEAR_API_KEY")
     if not api_key:
         pytest.skip("LINEAR_API_KEY environment variable not set")
@@ -162,7 +164,7 @@ def test_get_by_team(client, test_team_name):
     try:
         # Create 3 test issues with different priorities
         for i, priority in enumerate(
-                [LinearPriority.HIGH, LinearPriority.MEDIUM, LinearPriority.LOW]
+            [LinearPriority.HIGH, LinearPriority.MEDIUM, LinearPriority.LOW]
         ):
             unique_id = str(uuid.uuid4())[:8]
             issue_input = LinearIssueInput(
@@ -295,7 +297,7 @@ def test_create_issue_with_additional_fields(client, test_team_name):
         prioritySortOrder=50.0,
         slaType=SLADayCountType.ALL,
         dueDate=datetime.now() + timedelta(days=7),
-        metadata={"test_type": "additional_fields", "automated": True}
+        metadata={"test_type": "additional_fields", "automated": True},
     )
 
     issue = client.issues.create(issue_input)
@@ -330,6 +332,34 @@ def test_get_comments(client, test_issue):
     assert isinstance(comments, list)
 
 
+def test_create_comment_and_reply(client, test_issue):
+    """Create a comment for an issue and a reply to that comment."""
+    import uuid
+
+    # Create the original comment
+    body = f"Test comment {str(uuid.uuid4())[:8]}"
+    comment = client.issues.create_comment(test_issue.id, body)
+
+    # Minimal checks for expected fields
+    assert hasattr(comment, "id")
+    assert comment.body == body
+
+    # Create a reply to the comment
+    reply_body = f"Reply to comment {str(uuid.uuid4())[:8]}"
+    reply = client.issues.create_comment(
+        test_issue.id, reply_body, parent_id=comment.id
+    )
+
+    assert hasattr(reply, "id")
+    assert reply.body == reply_body
+
+    # Ensure both comments are visible in the comments list
+    comments = client.issues.get_comments(test_issue.id)
+    ids = {c.id for c in comments}
+    assert comment.id in ids
+    assert reply.id in ids
+
+
 def test_get_history(client, test_issue):
     """Test getting history for an issue."""
     # Get history for the issue
@@ -349,7 +379,7 @@ def test_get_issue_children(client, test_issue):
         teamName=test_issue.team.name,
         description="This is a child issue created for testing get_children",
         priority=LinearPriority.MEDIUM,
-        parentId=test_issue.id
+        parentId=test_issue.id,
     )
 
     child_issue = client.issues.create(child_input)
@@ -386,9 +416,9 @@ def test_get_issue_subscribers(client, test_issue):
 
     # Verify each subscriber is a LinearUser instance
     for subscriber in subscribers:
-        assert hasattr(subscriber, 'id')
-        assert hasattr(subscriber, 'name')
-        assert hasattr(subscriber, 'email')
+        assert hasattr(subscriber, "id")
+        assert hasattr(subscriber, "name")
+        assert hasattr(subscriber, "email")
 
 
 def test_get_reactions(client, test_issue):
